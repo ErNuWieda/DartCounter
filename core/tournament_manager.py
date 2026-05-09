@@ -120,7 +120,10 @@ class TournamentManager:
             name=self.game_mode,
             opt_in="Single",  # Standard für Turniere
             opt_out="Double",  # Standard für Turniere
+            opt_atc="Single",  # Platzhalter für Turnier-Matches
             count_to=int(self.game_mode),
+            lifes=3,           # Platzhalter
+            rounds=7,          # Platzhalter
             legs_to_win=1,  # Turnierspiele sind immer einzelne Legs/Sets
             sets_to_win=1,
         )
