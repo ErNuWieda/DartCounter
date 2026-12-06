@@ -17,7 +17,7 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 from .profile_manager_dialog import ProfileManagerDialog
-from .settings_manager import get_app_data_dir, get_application_root_dir
+from .settings_manager import get_app_data_dir, get_application_root_dir, get_bundle_dir
 from .json_io_handler import JsonIOHandler
 import logging
 import shutil
@@ -34,7 +34,12 @@ def _load_game_config():
        aber neue Spiele aus der Standardkonfiguration immer hinzugefügt werden.
     """
     user_config_path = get_app_data_dir() / "game_config.json"
-    default_config_path = get_application_root_dir() / "game_config.json"
+    app_root_config_path = get_application_root_dir() / "game_config.json"
+    default_config_path = (
+        app_root_config_path
+        if app_root_config_path.exists()
+        else get_bundle_dir() / "game_config.json"
+    )
 
     # Schritt 1: Lade die Standardkonfiguration. Dies ist die "Wahrheit" über alle verfügbaren Spiele.
     default_config = JsonIOHandler.read_json(default_config_path)

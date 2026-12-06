@@ -97,6 +97,8 @@ class DatabaseManager:
         else:
             # Fallback: Versuche, die Beispiel-Konfiguration zu kopieren
             example_config_path = app_root_path / "config.ini.example"
+            if not example_config_path.exists():
+                example_config_path = get_bundle_dir() / "config.ini.example"
             if example_config_path.exists():
                 try:
                     shutil.copy(example_config_path, user_config_path)
@@ -298,8 +300,8 @@ class DatabaseManager:
                     return  # Tabelle ist nicht leer, also nichts tun.
 
                 logger.info("Player-Tabelle ist leer. Fülle sie mit Standard-KI-Profilen...")
-                # Pfad zur JSON-Datei relativ zu diesem Skript
-                json_path = get_application_root_dir() / "assets" / "default_profiles.json"
+                # Pfad zur JSON-Datei (liegt im Bundle-Verzeichnis _MEIPASS)
+                json_path = get_bundle_dir() / "assets" / "default_profiles.json"
                 with open(json_path, "r", encoding="utf-8") as f:
                     default_profiles = json.load(f)
 

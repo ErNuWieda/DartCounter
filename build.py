@@ -22,6 +22,7 @@ import sys
 import pathlib
 import re
 import importlib.metadata
+import importlib.util
 from core._version import __version__
 
 # --- Konfiguration ---
@@ -51,10 +52,11 @@ def check_installed_requirements():
         required = []
         for line in content.splitlines():
             line = line.strip()
-            if line and not line.startswith("#"):
-                # Trennt den Namen von Operatoren wie ==, >=, etc.
-                name = re.split(r'[<>=!~]', line)[0].strip()
-                required.append(name)
+            if line and not line.startswith("#") and not line.startswith("-"):
+                # Trennt Paketnamen von Extras ([...]), Versionsoperatoren und Kommentaren
+                name = re.split(r'[<>=!~\[\s;#]', line)[0].strip()
+                if name:
+                    required.append(name)
 
         missing = []
         for pkg in required:
@@ -97,13 +99,16 @@ def run_tests():
             "not db",  # Der eigentliche Marker-Ausdruck
         ]
 
-        # Auf Linux-Systemen (wie in der CI) müssen GUI-Tests in einer virtuellen Anzeige laufen.
-        # Wir prüfen, ob wir in einer CI-Umgebung sind, um xvfb-run nur dort zu verwenden.
-        if platform.system() == "Linux" and os.getenv("CI"):
+        # Auf Linux-Systemen (z.B. in der CI oder ohne X11-Display) müssen GUI-Tests
+        # in einer virtuellen Anzeige laufen.
+        if platform.system() == "Linux" and (os.getenv("CI") or not os.getenv("DISPLAY")):
             if shutil.which("xvfb-run"):
                 test_command.insert(0, "xvfb-run")
             else:
-                print("  -> Hinweis: CI erkannt, aber 'xvfb-run' nicht gefunden. Führe Tests ohne Xvfb aus...")
+                print(
+                    "  -> Hinweis: Kein aktives Display/CI erkannt, aber 'xvfb-run' nicht "
+                    "gefunden. Führe Tests ohne Xvfb aus..."
+                )
 
         # Führe den Befehl aus. Wir verwenden nicht check=True, um die Ausnahme selbst zu behandeln
         # und eine bessere Fehlermeldung auszugeben.
@@ -127,8 +132,8 @@ def run_tests():
         print("Die pytest-Ausgabe sollte direkt über dieser Nachricht sichtbar sein.")
         print("Bitte beheben Sie die fehlschlagenden Tests.")
         print("Stellen Sie sicher, dass Sie alle Abhängigkeiten installiert haben:")
+        print("  pip install -r requirements.txt")
         print("  pip install -r requirements-dev.txt")
-        print("  pip install -r requirements-db.txt")
         print("=" * 50 + "\n")
         return False
 
@@ -163,7 +168,7 @@ def main():
         print(f"\nFEHLER: Asset-Verzeichnis '{ASSETS_DIR}' nicht gefunden.")
         sys.exit(1)
 
-    if not shutil.which("pyinstaller"):
+    if importlib.util.find_spec("PyInstaller") is None:
         print("\nFEHLER: Das Modul 'PyInstaller' wurde nicht gefunden.")
         print(f"Bitte installieren Sie es in der aktiven Python-Umgebung ({sys.executable}) mit:")
         print("pip install pyinstaller")
@@ -201,10 +206,12 @@ def main():
         "--hidden-import=PIL._tkinter_finder",
         # PostgreSQL-Treiber (wird über Connection-String geladen und sonst oft übersehen)
         "--hidden-import=psycopg",
+        # Wird von alembic/env.py (als Datendatei gebündelt) dynamisch importiert
+        "--hidden-import=logging.config",
     ]
 
     # Plattformspezifisches Icon hinzufügen (sauberere Logik)
-    icon_path = ASSETS_DIR / ("icon.ico" if system == "Windows" else "icon.icns")
+    icon_path = ASSETS_DIR / ("dartcounter.ico" if system == "Windows" else "icon.icns")
     if system in ("Windows", "Darwin") and icon_path.is_file():
         pyinstaller_command.append(f"--icon={icon_path}")
     else:
@@ -254,8 +261,9 @@ def main():
         source_artifact = DIST_DIR / f"{APP_NAME}.app"
         dest_artifact = release_dir / f"{APP_NAME}.app"
     else:
-        source_artifact = DIST_DIR / APP_NAME
-        dest_artifact = release_dir / (f"{APP_NAME}.exe" if system == "Windows" else APP_NAME)
+        exe_suffix = ".exe" if system == "Windows" else ""
+        source_artifact = DIST_DIR / f"{APP_NAME}{exe_suffix}"
+        dest_artifact = release_dir / f"{APP_NAME}{exe_suffix}"
 
     if source_artifact.exists():
         print(f"  -> Verschiebe Artefakt: '{source_artifact.name}' -> '{dest_artifact.name}'")
